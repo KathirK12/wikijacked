@@ -1,6 +1,6 @@
 # Datasheet: Wikijacked, hijacked domains in Wikipedia references (draft, 14 Dec 2026)
 
-Follows Gebru et al., "Datasheets for Datasets". Items marked TODO are pending (DOI, URL, second-annotator agreement).
+Follows Gebru et al., "Datasheets for Datasets". Second-annotator agreement is reported in the paper.
 
 ## Motivation
 - **Purpose.** Labels for *hijacked* (usurped) web citations, i.e. content takeovers: references whose domain lapsed and was re-registered by an unrelated party, so the link still resolves (HTTP 200) but serves content the citing editor never saw. Link-rot datasets and dead-link checkers do not cover this case.
@@ -55,7 +55,7 @@ Follows Gebru et al., "Datasheets for Datasets". Items marked TODO are pending (
 
 ## Distribution and licence
 - CC BY-SA 4.0 (Wikipedia text and metadata are CC BY-SA). Code under MIT.
-- Released on Zenodo (DOI TODO) and GitHub, with Croissant metadata. Derived RDAP, Wayback and Common Crawl fields are metadata released under the same licence.
+- Released on Zenodo (DOI TODO) and GitHub (see README), with Croissant metadata. Derived RDAP, Wayback and Common Crawl fields are metadata released under the same licence.
 
 ## Maintenance
 - `scripts/rebuild_monthly.sh` rebuilds everything from a new dump. We plan monthly versions with a change log through at least 2027, all under one Zenodo concept DOI. If updates stop, the script still rebuilds any month from public dumps.
