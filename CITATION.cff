@@ -16,3 +16,5 @@ version: "20261201"
 date-released: "2026-12-17"
 license: CC-BY-SA-4.0
 keywords: [Wikipedia, link rot, domain hijacking, web archives, benchmark]
+doi: 10.5281/zenodo.25224297
+repository-code: https://github.com/KathirK12/wikijacked

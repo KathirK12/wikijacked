@@ -55,7 +55,7 @@ Follows Gebru et al., "Datasheets for Datasets". Second-annotator agreement is r
 
 ## Distribution and licence
 - CC BY-SA 4.0 (Wikipedia text and metadata are CC BY-SA). Code under MIT.
-- Released on Zenodo (DOI TODO) and GitHub (see README), with Croissant metadata. Derived RDAP, Wayback and Common Crawl fields are metadata released under the same licence.
+- Released on Zenodo (DOI 10.5281/zenodo.25224297) and GitHub (see README), with Croissant metadata. Derived RDAP, Wayback and Common Crawl fields are metadata released under the same licence.
 
 ## Maintenance
 - `scripts/rebuild_monthly.sh` rebuilds everything from a new dump. We plan monthly versions with a change log through at least 2027, all under one Zenodo concept DOI. If updates stop, the script still rebuilds any month from public dumps.
