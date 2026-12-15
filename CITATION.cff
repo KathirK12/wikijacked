@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use Wikijacked, please cite it as below."
+title: "Wikijacked: Measuring Hijacked Domains in Wikipedia References"
+type: dataset
+authors:
+  - given-names: Kathir Vel
+    family-names: Karunamurthy
+    affiliation: Hamilton Southeastern High School
+  - given-names: William
+    family-names: Pence
+    affiliation: Hamilton Southeastern High School
+  - given-names: Shaurya
+    family-names: Singh
+    affiliation: Hamilton Southeastern High School
+version: "20261201"
+date-released: "2026-12-17"
+license: CC-BY-SA-4.0
+keywords: [Wikipedia, link rot, domain hijacking, web archives, benchmark]

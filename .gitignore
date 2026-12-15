@@ -1,0 +1,21 @@
+.env
+.venv/
+__pycache__/
+logs/
+data/raw/
+data/processed/
+release/wikijacked-*/
+annotation/shots/
+paper/*.pdf
+.DS_Store
+# internal working files, not published
+NOTES.md
+annotation/
+paper/review/
+paper/CHAPTER_PLAN.md
+paper/main.before_*.tex
+*.aux
+*.log
+*.bbl
+*.blg
+*.out

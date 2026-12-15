@@ -1,0 +1,178 @@
+% WWW 2027 Resource Track submission draft. Compile on Overleaf (acmart, sigconf).
+% Limit: 4 pages INCLUDING references. Single-blind: author names go on the paper.
+% \todo{} marks numbers still being computed; search for it before submitting.
+\documentclass[sigconf,screen,review]{acmart}
+\acmConference[WWW '27]{The ACM Web Conference 2027}{May 10--14, 2027}{Dublin, Ireland}
+\acmYear{2027}
+\usepackage{booktabs}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\dataset}{\textsc{Wikijacked}}
+
+\emergencystretch=1.5em
+\begin{document}
+\title{Wikijacked: Measuring Hijacked Domains in Wikipedia References}
+
+\author{Kathir Vel Karunamurthy}\authornote{All three authors contributed equally and are co-first authors.}
+\affiliation{\institution{Hamilton Southeastern High School}\city{Fishers}\state{Indiana}\country{USA}}
+\author{William Pence}\authornotemark[1]
+\affiliation{\institution{Hamilton Southeastern High School}\city{Fishers}\state{Indiana}\country{USA}}
+\author{Shaurya Singh}\authornotemark[1]
+\affiliation{\institution{Hamilton Southeastern High School}\city{Fishers}\state{Indiana}\country{USA}}
+\renewcommand{\shortauthors}{Karunamurthy, Pence and Singh}
+
+\begin{abstract}
+When a domain cited on Wikipedia expires, anyone can re-register it. The citation then points to gambling, spam or a parked page, yet still returns HTTP 200, so link-rot checks miss it. Wikipedia editors and bots mark such links with \texttt{url-status=usurped}. We turn these labels into \dataset{}, to our knowledge the first public dataset of citations labelled as hijacked: 323,181 \texttt{usurped} citations (plus 22,421 page-level \texttt{unfit} ones) to 50,431 domains in 219,499 English Wikipedia articles, joined with archived snapshots, registration records, label provenance and community reports. A stratified audit finds that 92\% of \texttt{usurped} citations on decidable domains (95\% CI 87--97\%; at least 73\% if every undecidable domain is wrong) point to hijacked or parked domains. Where takeovers can be dated, labels arrive a median of 0.7--0.8 years after them, yet within days of a report, so discovery is the bottleneck. 15,677 links to confirmed hijacked domains remain unmarked on English Wikipedia and 349,030 on 15 other editions, and 35\% of these domains still serve pages in the latest Common Crawl. On a 4,130-domain benchmark with domain- and time-held-out splits, the best detector reaches F1 0.87, recalling 97\% of gambling takeovers but only 75\% of others, and models trained on the campaign transfer poorly beyond it. We release the data, the benchmark, a worklist for editors and a monthly rebuild.
+\end{abstract}
+
+\keywords{Wikipedia, link rot, domain hijacking, residual trust, web archives, dataset}
+\maketitle
+
+\section{Introduction}
+Wikipedia is a core grounding source for search engines and large language models; LLaMA, for example, filtered its web data with a classifier for pages that Wikipedia cites~\cite{touvron2023llama}. Its trust is delegated to the pages it cites: a reader, or a retrieval system, that follows a reference assumes it still points to what the editor saw. Link rot breaks that assumption loudly: 54\% of English Wikipedia pages have at least one dead reference link~\cite{pew2024disappears}, and work on reference rot spans scholarly text~\cite{klein2014referencerot} and Wikipedia's own dead links~\cite{nyayachavadi2022deadlinks}; large Wikipedia citation datasets exist~\cite{singh2021wikicitations}, but none records whether a cited link was hijacked. A quieter failure is \emph{usurpation}. A cited domain lapses, a drop-catcher or spammer re-registers it, and the citation now resolves to content the editor never saw. The link is alive, so archive bots and dead-link checkers leave it alone.
+
+Security research has measured the residual trust that expired domains carry~\cite{lever2016domainz,so2022spots,miramirkhani2018panning,lauinger2017registrars} and the hijackability of links to never-registered domains~\cite{saric2024hyperlink}. None of it offers ground truth for which \emph{cited} links were hijacked. Wikipedia does, as a side effect of maintenance: editors report hijacked domains at WP:URLREQ~\cite{wp_urlreq}, and a bot then sets \texttt{url-status=usurped} on every citation to them, swapping the reader-facing link for an archived copy~\cite{wp_usurpurl}.
+
+\textbf{Contributions.} (1) \dataset{}: every usurped- or unfit-labelled citation in English Wikipedia with its provenance, archived snapshots, RDAP records and label dates. (2) A stratified audit of label quality and an account of how labels arise. (3) Measurements of unmarked exposure on 16 Wikipedias and in Common Crawl, and of the lag from takeover to label. (4) A detection benchmark with domain- and time-held-out splits. (5) A maintained release with a datasheet, Croissant metadata and a monthly rebuild.
+
+\section{Building the Resource}
+\textbf{Labels.} We stream the full English Wikipedia article dump of 1 Dec 2026 (19.4M pages) and parse every citation template whose \texttt{url-status} is \texttt{usurped} or \texttt{unfit}, plus every \texttt{\{\{Usurped\}\}} wrapper, recovering the original URL from nested archive links. Each record keeps the article, revision, section, template parameters and raw wikitext (Table~\ref{tab:stats}).
+
+\textbf{Label provenance.} For each labelled domain we search the revision history of a sample article for the first revision carrying the label (20,012 domains). Labels are not independent per-citation judgements: 86\% of these revisions were made by one bot, and 84\% cite a batch of WP:JUDI~\cite{wp_judi}, a campaign against gambling operators that take over expired domains linked from Wikipedia. Its 30 batches (Oct 2021 to Nov 2026) report 190,677 status changes to \texttt{usurped}, about 82\% of today's labels. Since Dec 2024 most candidates come from a volunteer pipeline that collects domains from gambling-SEO directories and redirect chains, filters them by a gambling-keyword regex on the live homepage and checks them by eye. A label is thus a lightly verified judgement about a \emph{domain} that a bot propagates to its citations, and the set leans toward gambling takeovers. We keep each label's campaign batch; 17,269 labelled domains (89,038 citations) are on no campaign list, and we evaluate non-campaign positives separately (\S\ref{sec:bench}). We also parse 195 WP:URLREQ threads (2019--2026) to date individual reports.
+
+\textbf{Context.} For each domain we add RDAP registration events, registrar and nameservers; the monthly Wayback CDX series of its homepage; and archived homepage snapshots (title, language, description, keyword signals for gambling, adult, parking and pharma spam). We fetch nothing from the live hijacked sites.
+
+\textbf{Exposure.} A second dump pass finds every link whose host is a labelled domain and records whether that link is marked. A domain is \emph{confirmed usurped} if it has at least 3 usurped labels and at least half of its links are marked, which excludes large legitimate sites with a few stray labels. We run the same pass on 15 other language editions.
+
+\begin{table}[t]
+\caption{\dataset{} at a glance (enwiki dump of 1 Dec 2026).}
+\label{tab:stats}
+\small
+\begin{tabular}{lr}
+\toprule
+Labelled citations & 345,602 \\
+\quad \texttt{url-status=usurped} & 232,710 \\
+\quad \texttt{\{\{Usurped\}\}} template & 90,471 \\
+\quad \texttt{url-status=unfit} & 22,421 \\
+Articles with a labelled citation & 219,499 \\
+Labelled domains (confirmed usurped) & 50,431 (10,826) \\
+Citations with an archived copy & 96.9\% \\
+\texttt{usurped} precision, decidable, by citation & .92 [.87, .97] \\
+Unmarked links to confirmed domains (enwiki) & 15,677 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Label Quality}\label{sec:quality}
+We audit 196 labelled domains, 150 \texttt{usurped} and 46 \texttt{unfit}, stratified into four tiers by labelled citations per domain (1--2, 3--20, 21--200, $>$200). From the archived homepage near the earliest access date and yearly captures after it, we judge the domain's \emph{current} state: \emph{hijacked} (new owner, unrelated content), \emph{parked} (for sale or placeholder), \emph{original owner} (including redesigns, rebrands and owners who won the domain back), or \emph{no evidence}. Strict precision counts hijacked; lenient also counts parked, since a parked domain no longer supports the citation and can be resold at any time. The audit labels were produced by an LLM-based assistant working from the archived evidence under this guideline. We report Wilson intervals per stratum and stratified estimates weighted by each tier's share of domains or citations, with normal-approximation intervals. The audit judges a domain from its homepage, as the labels do; a cited deep page could differ. An author labelled 50 domains from the same strata without seeing those labels, after a pilot round that led us to define the current-state rule and the four options (four-class $\kappa$ = \todo{}; agreement on hijacked-or-parked vs.\ not = \todo{}). For annotator safety, this subset excludes every domain with an adult or pharmacy signal in its archived text, and screenshots were rendered from archived copies with images disabled; such domains stay in the dataset, the main audit and all counts.
+
+\texttt{usurped} labels are reliable where it matters (Table~\ref{tab:audit}). 26 of the 150 sampled domains (17\%, 11 of them above 200 labels) had too few captures to judge. Of the 124 decidable domains, 101 are hijacked and 9 parked (strict 0.82, lenient 0.89); counting every undecidable domain as wrong lowers the citation-weighted lenient estimate to 0.73. Precision rises with the number of labelled citations, from 0.78 (lenient) in the 1--2 tier to 0.96 above 200, so weighting by citations gives 0.92 [0.87, 0.97] lenient: about 1 in 12 labelled citations points to a site that is still the original. Weighting by domains gives 0.81 [0.71, 0.92], since the long tail is mostly single-citation domains. The 14 false positives are live originals (a Swiss newspaper, a Texas state agency, a pollster), sites that were parked or hijacked for a while and then recovered by their owners, and a club whose site continues; most are domains with one or two labels. Each released domain carries its tier and the audited precision for that tier, so users can trade coverage for precision. Takeovers span 2009--2026 and cluster after 2022, and the new content is gambling in 67 of the 110 domains that were hijacked at some point, unrelated businesses or blogs in 33, spam in 6, adult or pharmacy sites in 3, and a parking page in 1. The audit sees content, not ownership: it cannot tell a drop-catch from a sale or a hacked site, so we call these \emph{content takeovers}, and the release flags which domains also show an RDAP re-registration or transfer after the citation was made (61\% of confirmed domains with an RDAP record).
+
+\texttt{unfit} is a different kind of label. Only 7 of 26 decidable unfit domains were hijacked (strict 0.27 [0.14, 0.46]); most are large live sites (BBC, AllMusic, Rotten Tomatoes, Space.com) where editors flag individual URLs that now redirect to unrelated pages, or sources they judge unsuitable. We therefore treat \texttt{unfit} as a page-level signal, keep it in the release with this caveat, and exclude it from the benchmark positives.
+
+\begin{table}[t]
+\caption{Label audit: precision of \texttt{usurped} labels as a hijack signal (Wilson 95\% CIs). Strict: hijacked; lenient: hijacked or parked. $n$ = decidable domains.}
+\label{tab:audit}
+\small
+\begin{tabular}{lrcc}
+\toprule
+Stratum & $n$ & Strict & Lenient \\
+\midrule
+1--2 labels & 32 & .69 [.51, .82] & .78 [.61, .89] \\
+3--20 & 33 & .85 [.69, .93] & .88 [.73, .95] \\
+21--200 & 33 & .82 [.66, .91] & .94 [.80, .98] \\
+$>$200 & 26 & .92 [.76, .98] & .96 [.81, .99] \\
+All (raw) & 124 & .82 [.74, .87] & .89 [.82, .93] \\
+Weighted by domains & & .73 [.62, .85] & .81 [.71, .92] \\
+Weighted by citations & & .86 [.79, .92] & .92 [.87, .97] \\
+\midrule
+\texttt{unfit}, all & 26 & .27 [.14, .46] & .31 [.17, .50] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\section{What the Labels Reveal}
+\textbf{Unmarked exposure.} English Wikipedia still has 15,677 links to confirmed-usurped domains that carry no usurped mark (7.1\% of all links to those domains), on 3,371 domains; 13,531 sit inside references. The count is a lower bound: the confirmed rule drops domains whose links are mostly unmarked, and adding the 360 campaign-listed domains that fail it adds 7,778 more unmarked links. A re-check of 200 random rows against the live wikitext on 10 Dec 2026 found 199 still present and only 4 marked since. They are missed for structural reasons (Table~\ref{tab:unmarked}): 32\% are CS1/2 citations without an archive URL, to which \texttt{url-status=usurped} cannot apply; 27\% are bare links, which the bot only began wrapping in \texttt{\{\{Usurped\}\}} in August 2026; 5\% sit in other templates such as \texttt{\{\{Official website\}\}}, which have no status field; 22\% were archived but are stuck at \texttt{url-status=dead}, so readers already reach the archive; the remaining 12,275 links send readers to the taken-over site. The other language editions are far worse. The same confirmed domains are linked 349,030 times without a mark on 15 other Wikipedias, which is 83--100\% of their links there (Table~\ref{tab:xwiki}); a live re-check of 300 of them found all 300 still present and unmarked. Few editions mark usurped links at all, so English labels are in effect the only available signal for those links.
+
+\begin{table}[t]
+\caption{Why links to confirmed-usurped domains stay unmarked (enwiki, $n$=15,677).}
+\label{tab:unmarked}
+\small
+\begin{tabular}{lr}
+\toprule
+CS1/2 citation, no archive URL & 31.6\% \\
+Bare or external link & 27.1\% \\
+Archived, \texttt{url-status=dead} & 21.7\% \\
+Archived, no status / \texttt{live} & 13.6\% \\
+Other template (\texttt{\{\{Official website\}\}}, \texttt{\{\{URL\}\}}, \ldots) & 5.3\% \\
+Other (\texttt{bot}, \texttt{deviated}) & 0.7\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{Unmarked links to the 10,826 confirmed-usurped domains, by Wikipedia (dumps of 1 Dec 2026). Share = unmarked / all links to those domains.}
+\label{tab:xwiki}
+\small
+\begin{tabular}{lrr@{\hskip 12pt}lrr}
+\toprule
+Wiki & Unmarked & Share & Wiki & Unmarked & Share \\
+\midrule
+fr & 46,471 & 100\% & pl & 18,202 & 99.6\% \\
+ru & 45,757 & 95.7\% & id & 16,856 & 93.4\% \\
+es & 45,359 & 100\% & uk & 15,993 & 96.4\% \\
+pt & 28,029 & 99.2\% & \textbf{en} & \textbf{15,677} & \textbf{7.1\%} \\
+it & 26,260 & 100\% & ja & 15,139 & 96.7\% \\
+de & 25,154 & 99.6\% & vi & 11,725 & 93.3\% \\
+zh & 21,250 & 95.6\% & ko & 9,211 & 82.9\% \\
+fa & 19,276 & 95.1\% & nl & 4,348 & 99.5\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Detection lag.} For 381 reported domains we date the takeover by bisecting the monthly Wayback series for the first capture that adds gambling, adult or pharmacy content, or switches language under an unrelated title. On audited domains this detector finds 48 of 54 manual takeovers and fires on 3 of 10 non-hijacked ones; it dates 87 takeovers, and the rest show parking or redirects it is not built to catch. From takeover to the first label the median lag is 0.7 years (IQR 0.1--2.0; takeover dates are exact only to the month); 40\% of domains stay unlabelled for over a year and 20\% for over three. The 108 takeovers dated by hand in the audit agree (median 0.8 years, 48\% over a year). Once a domain is reported, the bot labels it in a median of 4 days ($n$=291), so the bottleneck is discovery, not propagation. About a fifth of lags are negative, because Wayback captures are sparse and volunteers check the live site; we keep them. Lags are longer for campaign domains (median 0.8 vs.\ 0.2 years), partly because the campaign began in Oct 2021 and cleared a backlog. RDAP alone is a weak signal: only 44\% of benchmark positives with an RDAP record were registered after the citation's access date. A drop-catch gets a new creation date, so many takeovers must instead come from sales or transfers before deletion, which keep it.
+
+\textbf{What hijackers serve.} In Common Crawl CC-MAIN-2026-47 (November 2026), 6,147 of the 10,826 confirmed-usurped domains have captures and 3,796 return pages with status 200, 418k pages in all. Of 2,351 crawled homepages we parsed, 41\% serve gambling (Indonesian togel and slot sites, Korean casino reviews, Austrian and Australian online casinos), 8\% are parked or for sale, 17\% are empty, 1.6\% are adult, pharmacy, loan or crypto pages, and 33\% are other content, including unrelated blogs that reuse the old brand name. Any corpus filtered by domain reputation or by resemblance to Wikipedia-cited pages~\cite{touvron2023llama} inherits Wikipedia's trust in these names.
+
+\section{Benchmark}\label{sec:bench}
+\textbf{Task.} Given a cited domain, its citations' access date, an archived homepage from then, its later archived state and its RDAP record, decide whether it has been hijacked. Features never use the label or its date.
+
+\textbf{Data.} 2,055 positives, all domains confirmed as usurped (1,803 on the campaign lists, 252 not), and 2,075 negatives never labelled usurped or unfit: 889 dead (\texttt{url-status=dead}), 442 live and unchanged, and 744 hard negatives marked \texttt{deviated} (content changed, not judged hijacked). Negatives on the campaign lists are removed. Two splits: \emph{domain-held-out} (registrable domains disjoint, 1,252 test) and \emph{temporal} (positives first labelled after 1 Jul 2025 as test, 1,050 test). Two leaks found during construction are closed: RDAP fields are normalised so positives and negatives, looked up by different routes, carry the same fields; and URL-change requests that were moves or shutdowns are not positives. A manual check of 60 random negatives found 2 probable unlabelled hijacks (3\%, 95\% CI 1--11\%). RDAP records exist for 91\% of positives and 75--79\% of negatives; dropping all RDAP features changes AP by under 0.01, so availability is not a shortcut. The domain split is random by registrable domain, so domains sharing a hijacker's infrastructure can fall on both sides.
+
+\textbf{Baselines.} Rules: B1, registration after the access date (RDAP); B2, content drift (title Jaccard $<$0.2 or a language change between the snapshots); B3, spam and parking keywords in the later snapshot. Unsupervised: SIM, character n-gram TF-IDF cosine between the two snapshots. Learned: TXT, logistic regression on TF-IDF of the later snapshot's title, description and language; LR and GBT, logistic regression and gradient-boosted trees on 40 features (RDAP events and registrar, nameservers, Wayback capture history, drift and keywords); STACK, GBT with out-of-fold TXT and SIM scores added. All thresholds are chosen on training data. LLM judges that read both snapshots are reported in the repository\todo{LLM}.
+
+\begin{table}[t]
+\caption{Benchmark results. F1 with bootstrap 95\% CI; AP on the domain / temporal split; recall on campaign vs.\ other positives (domain split).}
+\label{tab:bench}
+\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lcccc}
+\toprule
+ & F1 domain & F1 temporal & AP & Recall camp./other \\
+\midrule
+B1 RDAP & .51 [.47,.55] & .47 [.43,.52] & -- & .37 / .37 \\
+B2 drift & .75 [.72,.77] & .67 [.64,.70] & -- & .90 / .87 \\
+B3 keywords & .55 [.51,.58] & .54 [.50,.59] & -- & .46 / .41 \\
+SIM & .73 [.70,.76] & .66 [.62,.69] & .77 / .68 & .76 / .59 \\
+TXT & .79 [.76,.81] & .73 [.70,.77] & .87 / .82 & .79 / .69 \\
+LR & .83 [.80,.85] & .78 [.75,.81] & .89 / .85 & .84 / .66 \\
+GBT & .86 [.83,.88] & .79 [.76,.83] & .92 / .87 & .87 / .63 \\
+STACK & .87 [.85,.89] & .82 [.79,.85] & .93 / .89 & .88 / .64 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Findings.} Detection is learnable but not solved (Table~\ref{tab:bench}). STACK is best on both splits (F1 0.87 and 0.82); at the threshold that gives 95\% precision on training data it keeps 94\% precision and 63\% recall on held-out domains. The test set is half positive; at a 10\% hijack rate the same threshold would give about 66\% precision, so the model can rank a queue for editors but not label unattended. The drift rule recalls 89\% of hijacks but flags about half of all negatives, because rebrands, redesigns and shutdowns also change titles; STACK flags 8\% of \texttt{deviated} and 15\% of dead negatives. Recall depends on what replaced the site: 0.97 for gambling but 0.75 for unrelated businesses and blogs and 0.76 for parked pages. The campaign bias in the labels carries into the models: trained on campaign positives only, GBT reaches AP 0.93 on held-out campaign domains but 0.71 on the 252 non-campaign ones. Archived page text is the strongest feature group (AP 0.86 alone) and RDAP the weakest (0.74), and dropping any one feature group costs at most 0.01 AP, so the signals overlap. Ablations, calibration and a categorised error list are in the repository.
+
+\section{Release, Uses and Ethics}
+\textbf{Release.} \dataset{} is on Zenodo (DOI \todo{}) and GitHub (\todo{URL}) under CC BY-SA 4.0, the licence of the Wikipedia text it contains; code is MIT. It ships with a datasheet, Croissant metadata with checksums, a quick-start, the benchmark and the audit labels (82\,MB compressed). The main files are \texttt{citations} (one row per labelled citation), \texttt{domains} (one row per domain, with campaign flag, tier and audited precision), \texttt{label\_dates}, \texttt{rdap}, \texttt{wayback\_cdx}, \texttt{wayback\_snapshots}, \texttt{exposure\_enwiki} and \texttt{exposure\_crosswiki}, \texttt{commoncrawl} and the editor worklist, all keyed by domain. One resumable, rate-limited script rebuilds every file from public dumps; derived RDAP, Wayback and Common Crawl fields are metadata released under the same licence.
+
+\textbf{Maintenance.} The data goes stale quickly: between the 1 Nov and 1 Dec 2026 dumps, 1,228 labels were added, 975 removed (597 on deleted pages) and 399 domains newly labelled. We will publish a versioned snapshot with a change log each month through at least 2027, as new versions under one Zenodo concept DOI, so users can pin a version or follow the latest; if updates stop, the script still rebuilds any month. Wrong labels can be reported as GitHub issues and fixed on Wikipedia, and corrections reach the next release.
+
+\textbf{Uses.} (1) Wikipedia maintenance: a worklist of the 15,677 unmarked enwiki links with the fix each needs, and cross-wiki counts. (2) Retrieval and corpus filtering: dated, citation-level labels let a RAG system prefer the archived copy over the hijacked page. (3) Web archiving priorities. (4) Research on drop-catching and residual trust, with content-takeover labels that domain datasets lack.
+
+\textbf{Ethics.} All inputs are public, and we never fetched the live hijacked sites: content evidence comes from Wayback captures, Common Crawl and RDAP. The release stores page metadata, not page bodies, and usernames only as in public revision metadata, mostly of bots. Labels judge domains, not the original publishers, and can be stale or wrong (\S\ref{sec:quality}), so the editor list is for review, not automatic edits. Manual validation kept adult content away from the human annotator. The domains we publish are already controlled by their new owners, so listing them gives attackers little; we do not mark which cited dead domains are currently registrable, and we share the worklist with WP:URLREQ maintainers when we release it. An LLM assistant labelled the primary audit and helped write code and text; every number was checked against the released data.
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{refs}
+\end{document}
