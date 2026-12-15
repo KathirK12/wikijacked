@@ -69,12 +69,17 @@ def add_spend(usd):
     json.dump({"usd": round(spent() + usd, 6)}, open(SPENT_FILE, "w"))
 
 
+REASONING_ON = set()
+
+
 def openrouter(model, prompt, key):
     """One call via OpenRouter (OpenAI-compatible). Reasoning off, temperature 0, usage cost returned."""
     import requests
     body = {"model": model, "max_tokens": 150, "temperature": 0,
             "messages": [{"role": "user", "content": prompt}],
             "reasoning": {"enabled": False}, "usage": {"include": True}}
+    if model in REASONING_ON:
+        body["reasoning"] = {"effort": "low"}; body["max_tokens"] = 2000
     for i in range(6):
         r = requests.post("https://openrouter.ai/api/v1/chat/completions", json=body, timeout=120,
                           headers={"Authorization": f"Bearer {key}", "X-Title": "UsurpedCitationsDataset"})
@@ -82,6 +87,11 @@ def openrouter(model, prompt, key):
             j = r.json()
             text = (j.get("choices") or [{}])[0].get("message", {}).get("content") or ""
             return text, float((j.get("usage") or {}).get("cost") or 0)
+        if r.status_code == 400 and "Reasoning is mandatory" in r.text and body["reasoning"].get("enabled") is False:
+            # some models cannot turn reasoning off: use the lowest effort and leave room for the answer
+            body["reasoning"] = {"effort": "low"}; body["max_tokens"] = 2000
+            REASONING_ON.add(model)
+            continue
         if r.status_code in (400, 401, 402, 403):
             raise SystemExit(f"OpenRouter {r.status_code}: {r.text[:200]}")
         time.sleep(5 * 2 ** i)
@@ -104,7 +114,8 @@ def run_openrouter(models, rows, key, limit=None):
             m = re.search(r"p\s*=\s*([01](?:\.\d+)?)", text)
             with open(out, "a") as f:
                 f.write(json.dumps({"domain": r["domain"], "model": model,
-                                    "p_hijacked": float(m.group(1)) if m else None, "raw": text}, ensure_ascii=False) + "\n")
+                                    "p_hijacked": float(m.group(1)) if m else None,
+                                    "reasoning": model in REASONING_ON, "raw": text}, ensure_ascii=False) + "\n")
             n += 1
             if limit and n >= limit:
                 break
