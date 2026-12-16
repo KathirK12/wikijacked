@@ -61,12 +61,30 @@ SPEND_CAP = float(os.environ.get("LLM_SPEND_CAP_USD", "20"))
 SPENT_FILE = os.path.join(P, "llm_spend.json")
 
 
-def spent():
+def _locked(fn):
+    import fcntl
+    with open(SPENT_FILE + ".lock", "w") as lk:  # several judge processes may run at once
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        try:
+            return fn()
+        finally:
+            fcntl.flock(lk, fcntl.LOCK_UN)
+
+
+def _read():
     return json.load(open(SPENT_FILE))["usd"] if os.path.exists(SPENT_FILE) else 0.0
 
 
+def spent():
+    return _locked(_read)
+
+
 def add_spend(usd):
-    json.dump({"usd": round(spent() + usd, 6)}, open(SPENT_FILE, "w"))
+    def w():
+        v = _read() + usd
+        tmp = SPENT_FILE + ".tmp"
+        json.dump({"usd": round(v, 6)}, open(tmp, "w")); os.replace(tmp, SPENT_FILE)
+    _locked(w)
 
 
 REASONING_ON = set()
@@ -88,7 +106,11 @@ def openrouter(model, prompt, key):
             time.sleep(5 * 2 ** i)
             continue
         if r.status_code == 200:
-            j = r.json()
+            try:
+                j = r.json()
+            except ValueError:  # truncated or keep-alive padded body: retry
+                time.sleep(5 * 2 ** i)
+                continue
             text = (j.get("choices") or [{}])[0].get("message", {}).get("content") or ""
             return text, float((j.get("usage") or {}).get("cost") or 0)
         if r.status_code == 400 and "Reasoning is mandatory" in r.text and body["reasoning"].get("enabled") is False:
@@ -132,7 +154,8 @@ def main():
     from bench_deep import load as deep_load  # same splits as the paper's benchmark
     deep_test = {r["domain"] for r in deep_load() if r["split_domain"] == "test" or r["split_time"] == "test"}
     rows = [r for r in rows if not r.get("error") and r.get("series")
-            and (r["split_domain"] == "test" or r["split_time"] == "test" or r["domain"] in deep_test)]
+            and (os.environ.get("LLM_ALL_ROWS") or r["split_domain"] == "test" or r["split_time"] == "test"
+                 or r["domain"] in deep_test)]  # LLM_ALL_ROWS=1 also judges training rows (for stacking experiments)
     load_env()
     if os.environ.get("OPENROUTER_API_KEY"):
         models = [m for m in os.environ.get("LLM_MODELS", model).split(",") if m]
