@@ -14,7 +14,8 @@ from polite import ROOT, Polite, append, done_keys, rdap_url  # noqa: E402
 from wayback import cdx_series, snapshot  # noqa: E402
 
 P = os.path.join(ROOT, "data", "processed")
-OUT = os.path.join(P, "bench_raw.jsonl")
+OUT = os.environ.get("BENCH_OUT") or os.path.join(P, "bench_raw.jsonl")
+SAMPLE = os.environ.get("BENCH_SAMPLE") or os.path.join(P, "bench_sample.jsonl")
 
 
 def load(name, key):
@@ -35,7 +36,7 @@ def main():
     cdx = {k: v for k, v in load("wayback_cdx.jsonl", "domain").items() if v.get("cdx_status") == 200}
     done = done_keys(OUT)
     from rdap import vcard_name
-    for l in open(os.path.join(P, "bench_sample.jsonl")):
+    for l in open(SAMPLE):
         s = json.loads(l)
         dom = s["domain"]
         if dom in done:
