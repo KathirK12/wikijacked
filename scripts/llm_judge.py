@@ -81,8 +81,12 @@ def openrouter(model, prompt, key):
     if model in REASONING_ON:
         body["reasoning"] = {"effort": "low"}; body["max_tokens"] = 2000
     for i in range(6):
-        r = requests.post("https://openrouter.ai/api/v1/chat/completions", json=body, timeout=120,
-                          headers={"Authorization": f"Bearer {key}", "X-Title": "UsurpedCitationsDataset"})
+        try:
+            r = requests.post("https://openrouter.ai/api/v1/chat/completions", json=body, timeout=60,
+                              headers={"Authorization": f"Bearer {key}", "X-Title": "UsurpedCitationsDataset"})
+        except requests.exceptions.RequestException:
+            time.sleep(5 * 2 ** i)
+            continue
         if r.status_code == 200:
             j = r.json()
             text = (j.get("choices") or [{}])[0].get("message", {}).get("content") or ""
@@ -125,8 +129,10 @@ def run_openrouter(models, rows, key, limit=None):
 def main():
     model = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("LLM_MODEL", "claude-sonnet-5-5")
     rows = [json.loads(l) for l in open(os.path.join(P, "bench_raw.jsonl"))]
+    from bench_deep import load as deep_load  # same splits as the paper's benchmark
+    deep_test = {r["domain"] for r in deep_load() if r["split_domain"] == "test" or r["split_time"] == "test"}
     rows = [r for r in rows if not r.get("error") and r.get("series")
-            and (r["split_domain"] == "test" or r["split_time"] == "test")]
+            and (r["split_domain"] == "test" or r["split_time"] == "test" or r["domain"] in deep_test)]
     load_env()
     if os.environ.get("OPENROUTER_API_KEY"):
         models = [m for m in os.environ.get("LLM_MODELS", model).split(",") if m]
